@@ -20,6 +20,7 @@ import Bcube:
     Side⁺,
     SingleFESpace,
     SingleFieldFEFunction,
+    TrialFESpace,
     boundary_faces,
     boundary_nodes,
     connectivities,
@@ -33,6 +34,7 @@ import Bcube:
     get_coords,
     get_dof,
     get_dirichlet_boundary_tags,
+    get_dirichlet_values,
     get_element_index,
     get_element_type,
     get_function_space,
@@ -193,7 +195,17 @@ function Adapt.adapt_structure(to, feSpace::MultiFESpace{N}) where {N}
 end
 
 Adapt.@adapt_structure TestFESpace
-Adapt.@adapt_structure TrialFESpace
+"""
+    Adapt.adapt_structure(to, space::TrialFESpace)
+
+Adapt the underlying space and each Dirichlet function. Store adapted
+functions in a tuple so heterogeneous functions retain their individual types.
+"""
+function Adapt.adapt_structure(to, space::TrialFESpace)
+    values = get_dirichlet_values(space)
+    functions = values isa AbstractVector ? Tuple(values) : values
+    return TrialFESpace(adapt(to, parent(space)), adapt(to, functions))
+end
 Adapt.@adapt_structure SingleFieldFEFunction
 
 #<<<<<<<< Adapt some structures
