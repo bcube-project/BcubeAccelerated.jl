@@ -104,8 +104,41 @@ end
 Adapt.@adapt_structure Bcube.SubDomain
 Adapt.@adapt_structure Bcube.SubDomainIterator
 
-Adapt.@adapt_structure CellDomain
-Adapt.@adapt_structure InteriorFaceDomain
+"""
+    adapt_subdomains(to, domain)
+
+Adapt each subdomain so that its index storage follows `to`. Return the
+adapted groups as a tuple, including when the source domain stores a vector.
+"""
+function adapt_subdomains(to, domain)
+    map(group -> adapt(to, group), Tuple(Bcube.get_subdomains(domain)))
+end
+
+"""
+    Adapt.adapt_structure(to, domain::CellDomain)
+
+Rebuild the domain with adapted mesh, subdomains and tags.
+"""
+function Adapt.adapt_structure(to, domain::CellDomain)
+    return CellDomain(
+        adapt(to, Bcube.get_mesh(domain)),
+        adapt_subdomains(to, domain),
+        adapt(to, Bcube.get_unique_tags(domain)),
+    )
+end
+
+"""
+    Adapt.adapt_structure(to, domain::InteriorFaceDomain)
+
+Rebuild the domain with adapted mesh, subdomains and tags.
+"""
+function Adapt.adapt_structure(to, domain::InteriorFaceDomain)
+    return InteriorFaceDomain(
+        adapt(to, Bcube.get_mesh(domain)),
+        adapt_subdomains(to, domain),
+        adapt(to, Bcube.get_unique_tags(domain)),
+    )
+end
 
 Adapt.@adapt_structure Bcube.PeriodicBCType
 
@@ -114,7 +147,7 @@ function Adapt.adapt_structure(to, b::BoundaryFaceDomain)
     bc = adapt(to, Bcube.get_bc(b))
     labels = adapt(to, b.labels)
     cache = adapt(to, Bcube.get_cache(b))
-    subdomains = adapt(to, Bcube.get_subdomains(b))
+    subdomains = adapt_subdomains(to, b)
     uniqueTags = adapt(to, Bcube.get_unique_tags(b))
 
     BoundaryFaceDomain{
@@ -164,6 +197,23 @@ Adapt.@adapt_structure TrialFESpace
 Adapt.@adapt_structure SingleFieldFEFunction
 
 #<<<<<<<< Adapt some structures
+
+"""
+    Bcube.boundary_faces(mesh::Mesh, name::BoundaryName)
+
+Resolve a named boundary on the host for a mesh backed by GPU arrays.
+Return the group's face indices on the device.
+"""
+function Bcube.boundary_faces(
+    mesh::Mesh{D, S, N},
+    name::Bcube.BoundaryName,
+) where {D, S, N <: AbstractGPUArray}
+    # Resolve the selected boundary on the host. Keep its face indices on the device.
+    position = Bcube.boundary_index(Array(mesh.bc_names), name; required = true)
+    groups = boundary_faces(mesh)
+    offsets = Array(view(Bcube.get_offsets(groups), position:(position + 1)))
+    return groups[][offsets[1]:(offsets[2] - 1)]
+end
 
 @kernel function inner_faces_kernel!(n_neighbors, @Const(f2c))
     iface = @index(Global)
