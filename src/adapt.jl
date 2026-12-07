@@ -63,6 +63,7 @@ function Adapt.adapt_structure(to, mesh::Mesh)
     nodes_gpu = adapt(to, get_nodes(mesh))
     entities_gpu = adapt(to, entities(mesh))
     connectivities_gpu = adapt(to, connectivities(mesh))
+    bc_names_gpu = adapt(to, mesh.bc_names)
     bc_nodes_gpu = adapt(to, boundary_nodes(mesh))
     bc_faces_gpu = adapt(to, boundary_faces(mesh))
     metadata_gpu = adapt(to, get_metadata(mesh))
@@ -70,22 +71,11 @@ function Adapt.adapt_structure(to, mesh::Mesh)
     abs_cell = adapt(to, Bcube.get_absolute_cell_indices(mesh))
     backend_gpu = BcubeAccelerated.BcubeBackendAcc(get_backend(adapt(to, ones(1))))
 
-    Mesh{
-        topodim(mesh),
-        spacedim(mesh),
-        typeof(nodes_gpu),
-        typeof(entities_gpu),
-        typeof(connectivities_gpu),
-        typeof(bc_nodes_gpu),
-        typeof(bc_faces_gpu),
-        typeof(abs_node),
-        typeof(abs_cell),
-        typeof(metadata_gpu),
-        typeof(backend_gpu),
-    }(
+    return Mesh{topodim(mesh), spacedim(mesh)}(
         nodes_gpu,
         entities_gpu,
         connectivities_gpu,
+        bc_names_gpu,
         bc_nodes_gpu,
         bc_faces_gpu,
         abs_node,

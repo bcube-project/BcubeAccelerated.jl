@@ -92,8 +92,8 @@ function main(nx, ny, nite, degree, backend)
 
     Ω = CellDomain(mesh)
     Γ = InteriorFaceDomain(mesh)
-    Γ_in = BoundaryFaceDomain(mesh, (:xmin,))
-    Γ_out = BoundaryFaceDomain(mesh, (:xmax, :ymin, :ymax))
+    Γ_in = BoundaryFaceDomain(mesh, ("xmin",))
+    Γ_out = BoundaryFaceDomain(mesh, ("xmax", "ymin", "ymax"))
 
     dΩ = Measure(Ω, 2 * degree + 1)
     dΓ = Measure(Γ, 2 * degree + 1)
