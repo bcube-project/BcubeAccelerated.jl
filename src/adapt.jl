@@ -50,6 +50,7 @@ import Bcube:
     _get_dhl,
     _get_index,
     _scalar_shape_functions
+import Bcube.LazyOperators: LazyOperator, LazyWrap
 
 #>>>>>>>> Adapt some structures
 
@@ -207,6 +208,20 @@ function Adapt.adapt_structure(to, space::TrialFESpace)
     return TrialFESpace(adapt(to, parent(space)), adapt(to, functions))
 end
 Adapt.@adapt_structure SingleFieldFEFunction
+
+# Adapt the stored operand tuple as a whole to preserve tuple-valued operands.
+Adapt.@adapt_structure LazyOperator
+Adapt.@adapt_structure LazyWrap
+
+function Adapt.adapt_structure(to, expression::Side⁻{O}) where {O}
+    arguments = adapt(to, get_args(expression))
+    return Side⁻{O, typeof(arguments)}(arguments)
+end
+
+function Adapt.adapt_structure(to, expression::Side⁺{O}) where {O}
+    arguments = adapt(to, get_args(expression))
+    return Side⁺{O, typeof(arguments)}(arguments)
+end
 
 #<<<<<<<< Adapt some structures
 
