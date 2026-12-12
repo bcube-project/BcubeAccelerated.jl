@@ -26,8 +26,8 @@ function Bcube.allocate_bilinear(
     domain::Tuple{Vararg{AbstractDomain}},
     U,
     V,
-    T,
-)
+    ::Type{T},
+) where {T}
     backendKA = get_backend(backend)
     buffersize = sum(domain) do dom
         ndofs = KernelAbstractions.zeros(get_backend(backend), Int, Bcube.get_nelements(dom))

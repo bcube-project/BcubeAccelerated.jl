@@ -20,6 +20,7 @@ import Bcube:
     Side⁺,
     SingleFESpace,
     SingleFieldFEFunction,
+    TrialFESpace,
     boundary_faces,
     boundary_nodes,
     connectivities,
@@ -33,6 +34,7 @@ import Bcube:
     get_coords,
     get_dof,
     get_dirichlet_boundary_tags,
+    get_dirichlet_values,
     get_element_index,
     get_element_type,
     get_function_space,
@@ -48,6 +50,7 @@ import Bcube:
     _get_dhl,
     _get_index,
     _scalar_shape_functions
+import Bcube.LazyOperators: LazyOperator, LazyWrap
 
 #>>>>>>>> Adapt some structures
 
@@ -63,6 +66,7 @@ function Adapt.adapt_structure(to, mesh::Mesh)
     nodes_gpu = adapt(to, get_nodes(mesh))
     entities_gpu = adapt(to, entities(mesh))
     connectivities_gpu = adapt(to, connectivities(mesh))
+    bc_names_gpu = adapt(to, mesh.bc_names)
     bc_nodes_gpu = adapt(to, boundary_nodes(mesh))
     bc_faces_gpu = adapt(to, boundary_faces(mesh))
     metadata_gpu = adapt(to, get_metadata(mesh))
@@ -70,22 +74,11 @@ function Adapt.adapt_structure(to, mesh::Mesh)
     abs_cell = adapt(to, Bcube.get_absolute_cell_indices(mesh))
     backend_gpu = BcubeAccelerated.BcubeBackendAcc(get_backend(adapt(to, ones(1))))
 
-    Mesh{
-        topodim(mesh),
-        spacedim(mesh),
-        typeof(nodes_gpu),
-        typeof(entities_gpu),
-        typeof(connectivities_gpu),
-        typeof(bc_nodes_gpu),
-        typeof(bc_faces_gpu),
-        typeof(abs_node),
-        typeof(abs_cell),
-        typeof(metadata_gpu),
-        typeof(backend_gpu),
-    }(
+    return Mesh{topodim(mesh), spacedim(mesh)}(
         nodes_gpu,
         entities_gpu,
         connectivities_gpu,
+        bc_names_gpu,
         bc_nodes_gpu,
         bc_faces_gpu,
         abs_node,
@@ -114,8 +107,41 @@ end
 Adapt.@adapt_structure Bcube.SubDomain
 Adapt.@adapt_structure Bcube.SubDomainIterator
 
-Adapt.@adapt_structure CellDomain
-Adapt.@adapt_structure InteriorFaceDomain
+"""
+    adapt_subdomains(to, domain)
+
+Adapt each subdomain so that its index storage follows `to`. Return the
+adapted groups as a tuple, including when the source domain stores a vector.
+"""
+function adapt_subdomains(to, domain)
+    map(group -> adapt(to, group), Tuple(Bcube.get_subdomains(domain)))
+end
+
+"""
+    Adapt.adapt_structure(to, domain::CellDomain)
+
+Rebuild the domain with adapted mesh, subdomains and tags.
+"""
+function Adapt.adapt_structure(to, domain::CellDomain)
+    return CellDomain(
+        adapt(to, Bcube.get_mesh(domain)),
+        adapt_subdomains(to, domain),
+        adapt(to, Bcube.get_unique_tags(domain)),
+    )
+end
+
+"""
+    Adapt.adapt_structure(to, domain::InteriorFaceDomain)
+
+Rebuild the domain with adapted mesh, subdomains and tags.
+"""
+function Adapt.adapt_structure(to, domain::InteriorFaceDomain)
+    return InteriorFaceDomain(
+        adapt(to, Bcube.get_mesh(domain)),
+        adapt_subdomains(to, domain),
+        adapt(to, Bcube.get_unique_tags(domain)),
+    )
+end
 
 Adapt.@adapt_structure Bcube.PeriodicBCType
 
@@ -124,7 +150,7 @@ function Adapt.adapt_structure(to, b::BoundaryFaceDomain)
     bc = adapt(to, Bcube.get_bc(b))
     labels = adapt(to, b.labels)
     cache = adapt(to, Bcube.get_cache(b))
-    subdomains = adapt(to, Bcube.get_subdomains(b))
+    subdomains = adapt_subdomains(to, b)
     uniqueTags = adapt(to, Bcube.get_unique_tags(b))
 
     BoundaryFaceDomain{
@@ -170,10 +196,51 @@ function Adapt.adapt_structure(to, feSpace::MultiFESpace{N}) where {N}
 end
 
 Adapt.@adapt_structure TestFESpace
-Adapt.@adapt_structure TrialFESpace
+"""
+    Adapt.adapt_structure(to, space::TrialFESpace)
+
+Adapt the underlying space and each Dirichlet function. Store adapted
+functions in a tuple so heterogeneous functions retain their individual types.
+"""
+function Adapt.adapt_structure(to, space::TrialFESpace)
+    values = get_dirichlet_values(space)
+    functions = values isa AbstractVector ? Tuple(values) : values
+    return TrialFESpace(adapt(to, parent(space)), adapt(to, functions))
+end
 Adapt.@adapt_structure SingleFieldFEFunction
 
+# Adapt the stored operand tuple as a whole to preserve tuple-valued operands.
+Adapt.@adapt_structure LazyOperator
+Adapt.@adapt_structure LazyWrap
+
+function Adapt.adapt_structure(to, expression::Side⁻{O}) where {O}
+    arguments = adapt(to, get_args(expression))
+    return Side⁻{O, typeof(arguments)}(arguments)
+end
+
+function Adapt.adapt_structure(to, expression::Side⁺{O}) where {O}
+    arguments = adapt(to, get_args(expression))
+    return Side⁺{O, typeof(arguments)}(arguments)
+end
+
 #<<<<<<<< Adapt some structures
+
+"""
+    Bcube.boundary_faces(mesh::Mesh, name::BoundaryName)
+
+Resolve a named boundary on the host for a mesh backed by GPU arrays.
+Return the group's face indices on the device.
+"""
+function Bcube.boundary_faces(
+    mesh::Mesh{D, S, N},
+    name::Bcube.BoundaryName,
+) where {D, S, N <: AbstractGPUArray}
+    # Resolve the selected boundary on the host. Keep its face indices on the device.
+    position = Bcube.boundary_index(Array(mesh.bc_names), name; required = true)
+    groups = boundary_faces(mesh)
+    offsets = Array(view(Bcube.get_offsets(groups), position:(position + 1)))
+    return groups[][offsets[1]:(offsets[2] - 1)]
+end
 
 @kernel function inner_faces_kernel!(n_neighbors, @Const(f2c))
     iface = @index(Global)
