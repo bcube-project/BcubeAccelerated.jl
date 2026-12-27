@@ -17,7 +17,7 @@ using UnPack
 
 const WITH_VTK_OUTPUT = false
 
-function compute_residual(_u, V, params, cache)
+function residual_form(_u, params)
     u = get_fe_functions(_u)
 
     # alias on measures
@@ -35,22 +35,13 @@ function compute_residual(_u, V, params, cache)
         -∫(flux_Γ(u, v, nΓ_perio_x))dΓ_perio_x +
         -∫(flux_Γ(u, v, nΓ_perio_y))dΓ_perio_y
     end
-    # l1(v) = ∫(flux_Ω(u, v))dΩ
-    # l2(v) = ∫(flux_Γ(u, v, nΓ))dΓ
-    # l3(v) = ∫(flux_Γ(u, v, nΓ_perio_x))dΓ_perio_x
-    # l4(v) = ∫(flux_Γ(u, v, nΓ_perio_y))dΓ_perio_y
-    # @show "l1"
-    # assemble_linear(l1, V)
-    # @show "l2"
-    # assemble_linear(l2, V)
-    # @show "l3"
-    # assemble_linear(l3, V)
-    # @show "l4"
-    # assemble_linear(l4, V)
-    # error("ici")
-    _rhs = assemble_linear(l, V)
+    return l
+end
+
+function compute_residual(_u, V, params, cache)
+    _rhs = assemble_linear(residual_form(_u, params), V)
     rhs = similar(_rhs)
-    Bcube.__solve!(rhs, cache.mass, _rhs, Bcube.get_bcube_backend(dΩ))
+    Bcube.__solve!(rhs, cache.mass, _rhs, Bcube.get_bcube_backend(params.dΩ))
     return rhs
 end
 
@@ -382,12 +373,12 @@ function __factorize(backend::CUDA.CUDABackend, M)
     return F
 end
 
-function run_covo(backend)
+function setup_covo(backend)
     println("Starting run_covo...")
 
     # Build mesh
     meshParam = (nx = nx, ny = ny, lx = 2l, ly = 2l, xc = 0.0, yc = 0.0)
-    tmp_path = "tmp.msh"
+    tmp_path = tempname() * ".msh"
     if get(ENV, "BenchmarkMode", "false") == "false" #hide
         BcubeGmsh.gen_rectangle_mesh(tmp_path, :quad; meshParam...)
     else #hide
@@ -422,14 +413,16 @@ function run_covo(backend)
 
     params = (dΩ = dΩ, dΓ = dΓ, dΓ_perio_x = dΓ_perio_x, dΓ_perio_y = dΓ_perio_y)
 
-    # Init vtk
+    covo!(u, dΩ)
+    return (; mesh, mesh_cpu, u, U, V, params)
+end
+
+function run_covo(backend)
+    (; mesh, mesh_cpu, u, U, V, params) = setup_covo(backend)
+    dΩ = params.dΩ
     mkpath(joinpath(@__DIR__, outputpath))
     vtk = VtkHandler(output, mesh_cpu)
-
-    # Init solution
     t = 0.0
-
-    covo!(u, dΩ)
 
     # cache mass matrices
     cache = (mass = _factorize(backend, Bcube.build_mass_matrix(U, V, dΩ)),)
@@ -488,14 +481,6 @@ const backend = BcubeAccelerated.BcubeBackendAcc(
     kernel = BcubeAccelerated.KernelKA(),
     sync = true,
 )
-
-#const backend = Bcube.get_bcube_backend()
-@show backend
-
-if get(ENV, "BenchmarkMode", "false") == "false"
-    mkpath(outputpath)
-    run_covo(backend)
-end
 
 end #hide
 

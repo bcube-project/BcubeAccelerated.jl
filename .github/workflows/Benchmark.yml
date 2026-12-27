@@ -1,0 +1,23 @@
+name: GPU benchmarks
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    # Automated PR comparisons run on JuliaGPU via Buildkite.
+    runs-on: ${{ vars.CUDA_RUNNER || 'cuda' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.10'
+      - run: git fetch origin main
+      - run: julia --startup-file=no benchmark/compare.jl

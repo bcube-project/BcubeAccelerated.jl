@@ -21,3 +21,19 @@ steps:
     #   (build.message =~ /\[only [^\]]*(tests|cuda)/ ||
     #    build.message !~ /\[only / && !build.pull_request.draft)
     timeout_in_minutes: 60
+
+  - label: "CUDA benchmarks vs main"
+    # Approved forks arrive as pushes from BuildkiteRelay.yml.
+    if: |
+      ((build.pull_request.id != null && !build.pull_request.draft) ||
+       build.branch =~ /^ci\/pr-[0-9]+$$/) &&
+      build.message !~ /\[skip benchmarks\]/
+    agents:
+      queue: "cuda"
+    plugins:
+      - JuliaCI/julia#v1:
+          version: "1.10"
+    commands:
+      - git fetch origin main
+      - julia --startup-file=no benchmark/compare.jl
+    timeout_in_minutes: 60

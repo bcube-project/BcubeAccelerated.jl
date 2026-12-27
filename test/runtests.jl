@@ -20,10 +20,13 @@ WITH_CUDA_TESTS = get(ENV, "WITH_CUDA_TESTS", "true") == "true"
 
     if WITH_CUDA_TESTS
         include("linear_transport_gpu.jl")
-        using .LinearTransportGpu
+        LinearTransportGpu.run_transport()
 
         include("covo_gpu.jl")
-        using .CovoGpu
+        if get(ENV, "BenchmarkMode", "false") == "false"
+            mkpath(CovoGpu.outputpath)
+            CovoGpu.run_covo(CovoGpu.backend)
+        end
     end
 
     @test true # Checkpoint
