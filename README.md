@@ -7,11 +7,6 @@ For non-draft pull requests, open the JuliaGPU Buildkite check from GitHub
 and look for **CUDA benchmarks vs main**. Approved forks use the existing
 `ci/pr-*` relay. Add `[skip benchmarks]` to the commit message to opt out.
 
-For a manual GitHub Actions run, select **GPU benchmarks** and the branch.
-This requires a Linux GPU runner with an NVIDIA driver and the label `cuda`
-(or set the repository variable `CUDA_RUNNER` to its label). The automatic
-Buildkite comparison does not require a GitHub GPU runner.
-
 To reproduce locally with Julia 1.10, CUDA, Git and tar, run from the repo root:
 
 ```sh

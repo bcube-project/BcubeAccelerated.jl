@@ -39,11 +39,7 @@ mktempdir() do tmp
     before = measure(baseline, bcube, joinpath(tmp, "base-env"))
     after = measure(dirname(@__DIR__), bcube, joinpath(tmp, "candidate-env"))
     report(stdout, before, after, revision, bcube_revision)
-    if haskey(ENV, "GITHUB_STEP_SUMMARY")
-        open(ENV["GITHUB_STEP_SUMMARY"], "a") do io
-            report(io, before, after, revision, bcube_revision)
-        end
-    elseif haskey(ENV, "BUILDKITE")
+    if haskey(ENV, "BUILDKITE")
         open(`buildkite-agent annotate --context gpu-benchmark --style info`, "w") do io
             report(io, before, after, revision, bcube_revision)
         end
