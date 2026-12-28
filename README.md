@@ -19,11 +19,13 @@ separate Julia processes on the same GPU. It clones Bcube.jl once from
 GitHub at the tip of `main`, uses that checkout for both runs and prints its
 commit in the report. Both runs use the working tree's test
 workloads and resolve dependencies from the test project. Each run checks
-finite, nonzero and repeatable results before timing up to 100 synchronized
-assemblies with BenchmarkTools. Positive changes in median time mean slower
+finite, nonzero and repeatable results before timing the same cases for up to
+100 synchronized assemblies with BenchmarkTools. The script compares the COVO
+residual and both transport vectors against main using Julia's default `≈`
+tolerance before publishing timings. Positive changes in median time mean slower
 assembly. Timing differences are informational.
 
-- COVO uses the 33 × 33 vortex case with volume, interior and periodic fluxes,
+- COVO always uses the 129 × 129 quadrilateral vortex case with volume, interior and periodic fluxes,
   including allocation of the residual.
 - Linear transport uses 129 × 129 points with a fixed state and inflow,
   including buffer resets and all volume and face contributions.

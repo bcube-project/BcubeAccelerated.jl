@@ -12,15 +12,15 @@ function check_assembly(assemble)
     @test any(!iszero, reference)
     # Atomic additions can differ in their summation order.
     @test Array(assemble()) ≈ reference
+    return reference
 end
 
-@testset "CUDA linear assembly benchmarks" begin
-    cases = gpu_cases()
-    @testset "COVO" begin
-        check_assembly(cases.covo)
+function check_cases(cases)
+    local covo, volume, faces
+    @testset "CUDA linear assembly benchmarks" begin
+        covo = check_assembly(cases.covo)
+        volume = check_assembly(() -> first(cases.transport()))
+        faces = check_assembly(() -> last(cases.transport()))
     end
-    @testset "Transport volume and faces" begin
-        check_assembly(() -> first(cases.transport()))
-        check_assembly(() -> last(cases.transport()))
-    end
+    return (; covo, volume, faces)
 end
