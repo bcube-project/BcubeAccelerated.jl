@@ -15,12 +15,12 @@ function check_assembly(assemble)
     return reference
 end
 
-function check_cases(cases)
-    local covo, volume, faces
-    @testset "CUDA linear assembly benchmarks" begin
-        covo = check_assembly(cases.covo)
-        volume = check_assembly(() -> first(cases.transport()))
-        faces = check_assembly(() -> last(cases.transport()))
-    end
-    return (; covo, volume, faces)
+function check_covo(assemble)
+    return (; covo = check_assembly(assemble))
+end
+
+function check_transport(assemble)
+    volume = check_assembly(() -> first(assemble()))
+    faces = check_assembly(() -> last(assemble()))
+    return (; volume, faces)
 end

@@ -4,13 +4,14 @@ using TimerOutputs
 include("../test/linear_transport_gpu.jl")
 include("../test/covo_gpu.jl")
 
-function gpu_cases()
-    (; u, V, params) = CovoGpu.setup_covo(CovoGpu.backend)
+function covo_case(n)
+    (; u, V, params) = CovoGpu.setup_covo(CovoGpu.backend; nx = n, ny = n)
     l = CovoGpu.residual_form(u, params)
-    covo() = assemble_linear(l, V)
+    return () -> assemble_linear(l, V)
+end
 
+function transport_case(n)
     disable_timer!(LinearTransportGpu.to)
-    n = parse(Int, get(ENV, "TRANSPORT_SIZE", "129"))
     problem = LinearTransportGpu.setup_transport(
         n,
         n,
@@ -19,7 +20,5 @@ function gpu_cases()
     )
     # Exercise volume and face fluxes with a fixed nonzero state and inflow.
     fill!(problem.u.dofValues, 1.0)
-    transport() = problem.assemble!(0.25)
-
-    return (; covo, transport)
+    return () -> problem.assemble!(0.25)
 end

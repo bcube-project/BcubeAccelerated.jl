@@ -373,7 +373,7 @@ function __factorize(backend::CUDA.CUDABackend, M)
     return F
 end
 
-function setup_covo(backend)
+function setup_covo(backend; nx = nx, ny = ny)
     println("Starting run_covo...")
 
     # Build mesh

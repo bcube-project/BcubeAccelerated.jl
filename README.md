@@ -14,14 +14,19 @@ git fetch origin main
 julia --startup-file=no benchmark/compare.jl
 ```
 
-Use `--covo-size=N` and `--transport-size=N` independently or together.
-Each option sets the number of points per direction in both runs and defaults
-to 129. Choose an integer of at least 2. For example, after the fetch, run
-COVO on 257 × 257 points (256 × 256 cells) and transport on 65 × 65 points:
+Use `--covo-size` and `--transport-size` independently or together. Each
+accepts a single integer or a strictly increasing comma-separated list of
+integers of at least 2. Each value counts points per direction, so 33 means
+33 × 33 points (32 × 32 cells). An omitted option defaults to 129 for that case.
+
+For example, after the fetch, run four COVO meshes and two transport meshes:
 
 ```sh
-julia --startup-file=no benchmark/compare.jl --covo-size=257 --transport-size=65
+julia --startup-file=no benchmark/compare.jl --covo-size=33,65,129,257 --transport-size=33,65
 ```
+
+Both versions run each requested case and mesh size once. The report shows
+one row per case and size, giving six rows in this example.
 
 The script uses the fetched commit (`FETCH_HEAD`) and the working tree in
 separate Julia processes on the same GPU. It clones Bcube.jl once from
