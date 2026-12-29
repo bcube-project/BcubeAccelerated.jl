@@ -14,6 +14,15 @@ git fetch origin main
 julia --startup-file=no benchmark/compare.jl
 ```
 
+Use `--covo-size=N` and `--transport-size=N` independently or together.
+Each option sets the number of points per direction in both runs and defaults
+to 129. Choose an integer of at least 2. For example, after the fetch, run
+COVO on 257 × 257 points (256 × 256 cells) and transport on 65 × 65 points:
+
+```sh
+julia --startup-file=no benchmark/compare.jl --covo-size=257 --transport-size=65
+```
+
 The script uses the fetched commit (`FETCH_HEAD`) and the working tree in
 separate Julia processes on the same GPU. It clones Bcube.jl once from
 GitHub at the tip of `main`, uses that checkout for both runs and prints its
@@ -25,9 +34,9 @@ residual and both transport vectors against main using Julia's default `≈`
 tolerance before publishing timings. Positive changes in median time mean slower
 assembly. Timing differences are informational.
 
-- COVO always uses the 129 × 129 quadrilateral vortex case with volume, interior and periodic fluxes,
+- COVO uses a quadrilateral mesh with volume, interior and periodic fluxes,
   including allocation of the residual.
-- Linear transport uses 129 × 129 points with a fixed state and inflow,
+- Linear transport uses a fixed state and inflow,
   including buffer resets and all volume and face contributions.
 
 Mesh setup, compilation, mass matrices, solves and time integration are

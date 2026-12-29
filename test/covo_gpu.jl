@@ -304,8 +304,8 @@ if get(ENV, "BenchmarkMode", "false") == "false" #hide
     const fspace = :Lagrange
     const timeScheme = :ForwardEuler
 else #hide
-    const nx = 128 + 1 #hide
-    const ny = 128 + 1 #hide
+    const nx = parse(Int, get(ENV, "COVO_SIZE", "129")) #hide
+    const ny = nx #hide
     const fspace = :Lagrange
     const timeScheme = :ForwardEuler
 end #hide

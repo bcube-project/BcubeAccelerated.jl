@@ -10,9 +10,10 @@ function gpu_cases()
     covo() = assemble_linear(l, V)
 
     disable_timer!(LinearTransportGpu.to)
+    n = parse(Int, get(ENV, "TRANSPORT_SIZE", "129"))
     problem = LinearTransportGpu.setup_transport(
-        129,
-        129,
+        n,
+        n,
         LinearTransportGpu.degree,
         LinearTransportGpu.backend,
     )
