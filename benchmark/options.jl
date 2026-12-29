@@ -1,6 +1,7 @@
 function benchmark_sizes(args)
-    usage = "Usage: julia benchmark/compare.jl [--covo-size=N,...] [--transport-size=N,...] " *
-            "(strictly increasing integers N >= 2)"
+    usage =
+        "Usage: julia benchmark/compare.jl [--covo-size=N,...] [--transport-size=N,...] " *
+        "(strictly increasing integers N >= 2)"
     sizes = Dict{String, Vector{Int}}()
     for arg in args
         option = match(r"^--(covo|transport)-size=([0-9,]+)$", arg)

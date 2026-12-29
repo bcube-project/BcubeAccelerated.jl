@@ -23,10 +23,7 @@ end
 
 function measure(path, sizes)
     times = Dict{Tuple{Symbol, Int}, Float64}()
-    cases = (
-        (:covo, covo_case, check_covo),
-        (:transport, transport_case, check_transport),
-    )
+    cases = ((:covo, covo_case, check_covo), (:transport, transport_case, check_transport))
     @testset "CUDA linear assembly benchmarks" begin
         for (name, setup, check) in cases
             for n in sizes[name]

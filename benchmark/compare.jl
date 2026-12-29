@@ -20,7 +20,10 @@ end
 
 function report(io, baseline, candidate, revision, bcube_revision)
     println(io, "### CUDA linear assembly — median elapsed time (Julia $VERSION)\n")
-    println(io, "Bcube.jl main at `$bcube_revision` for both runs. All meshes agree with main.\n")
+    println(
+        io,
+        "Bcube.jl main at `$bcube_revision` for both runs. All meshes agree with main.\n",
+    )
     println(io, "| Case | Mesh (points) | main ($revision) | Candidate | Change |")
     println(io, "| --- | ---: | ---: | ---: | ---: |")
     for (name, n) in sort(collect(keys(candidate)))
@@ -30,7 +33,12 @@ function report(io, baseline, candidate, revision, bcube_revision)
         @printf(
             io,
             "| %s | %d × %d | %.3f ms | %.3f ms | %+.1f%% |\n",
-            name, n, n, before, after, change,
+            name,
+            n,
+            n,
+            before,
+            after,
+            change,
         )
     end
 end
