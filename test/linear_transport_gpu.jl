@@ -80,7 +80,7 @@ function __solve!(x, A, b, backend)
     return nothing
 end
 
-function main(nx, ny, nite, degree, backend)
+function setup_transport(nx, ny, degree, backend)
     mesh_cpu = rectangle_mesh(nx, ny)
     fs = FunctionSpace(:Lagrange, degree)
     U_cpu = TrialFESpace(fs, mesh_cpu, :discontinuous)
@@ -120,6 +120,30 @@ function main(nx, ny, nite, degree, backend)
     ## Allocate buffers for linear assembling
     b_vol = KernelAbstractions.ones(backend, Float64, get_ndofs(U))
     b_fac = similar(b_vol)
+
+    function assemble!(t)
+        ## Reset pre-allocated vectors
+        @timeit to "reset buffers" begin
+            b_vol .= 0.0
+            b_fac .= 0.0
+        end
+
+        # Assembling linear form
+        @timeit to "assemble linear" begin
+            @timeit to "l_Ω" assemble_linear!(b_vol, l_Ω, V)
+            @timeit to "l_Γ" assemble_linear!(b_fac, l_Γ, V)
+            @timeit to "l_Γ_out" assemble_linear!(b_fac, l_Γ_out, V)
+            @timeit to "l_Γ_in" assemble_linear!(b_fac, l_Γ_in_t2(t), V)
+        end
+        return b_vol, b_fac
+    end
+
+    return (; mesh_cpu, U, V, u, m, assemble!, b_vol, b_fac)
+end
+
+function main(nx, ny, nite, degree, backend)
+    (; mesh_cpu, U, V, u, m, assemble!, b_vol, b_fac) =
+        setup_transport(nx, ny, degree, backend)
     rhs = similar(b_vol)
 
     println("Building mass matrix")
@@ -152,23 +176,7 @@ function main(nx, ny, nite, degree, backend)
         for i in 1:nite
             (i % nout == 0) && println("$i / $nite")
 
-            ## Reset pre-allocated vectors
-            @timeit to "reset buffers" begin
-                b_vol .= 0.0
-                b_fac .= 0.0
-            end
-
-            # CUDA.@profile assemble_linear!(b_vol, l_Ω, V; backend=backend)
-            # CUDA.@profile assemble_linear!(b_vol, l_Ω, V; backend=backend)
-            # error("ici")
-
-            # Assembling linear form
-            @timeit to "assemble linear" begin
-                @timeit to "l_Ω" assemble_linear!(b_vol, l_Ω, V)
-                @timeit to "l_Γ" assemble_linear!(b_fac, l_Γ, V)
-                @timeit to "l_Γ_out" assemble_linear!(b_fac, l_Γ_out, V)
-                @timeit to "l_Γ_in" assemble_linear!(b_fac, l_Γ_in_t2(t), V)
-            end
+            assemble!(t)
 
             ## Compute rhs
             @timeit to "compute rhs (solve)" begin
@@ -203,15 +211,13 @@ const backend = BcubeAccelerated.BcubeBackendAcc(
     sync = true,
 )
 
-#const backend = Bcube.get_bcube_backend()
+function run_transport()
+    disable_timer!(to)
+    main(nx, ny, 1, degree, backend)
 
-#warmup :
-disable_timer!(to)
-main(nx, ny, 1, degree, backend)
+    enable_timer!(to)
+    main(nx, ny, nite, degree, backend)
+    show(to)
+end
 
-#timing :
-enable_timer!(to)
-main(nx, ny, nite, degree, backend)
-
-show(to)
 end
